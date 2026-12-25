@@ -71,6 +71,17 @@ int Rpc<TTr>::reset_session(int session_num) {
 }
 
 template <class TTr>
+int Rpc<TTr>::reset_server_session(int session_num) {
+  if (!in_dispatch()) return -EPERM;
+  if (!is_usr_session_num_in_range_st(session_num)) return -EINVAL;
+  Session *session = session_vec_[session_num];
+  if (session == nullptr) return 0;
+  if (!session->is_server()) return -EINVAL;
+  handle_reset_server_st(session);
+  return 0;
+}
+
+template <class TTr>
 bool Rpc<TTr>::handle_reset_server_st(Session *session) {
   assert(in_dispatch());
   assert(session->is_server());

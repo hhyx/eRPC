@@ -179,7 +179,7 @@ class IBTransport : public Transport {
   bool fast_recv_used = false;
 
   /// Address handles that we must free in the destructor
-  std::vector<ibv_ah *> ah_to_free_vec;
+  std::vector<std::pair<uint16_t, ibv_ah *>> ah_to_free_vec;
 };
 
 }  // namespace erpc

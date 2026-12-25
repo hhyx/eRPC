@@ -62,8 +62,8 @@ IBTransport::~IBTransport() {
   exit_assert(ibv_destroy_cq(recv_cq) == 0, "Failed to destroy recv CQ");
 
   exit_assert(ibv_destroy_ah(self_ah) == 0, "Failed to destroy self AH");
-  for (auto *_ah : ah_to_free_vec) {
-    exit_assert(ibv_destroy_ah(_ah) == 0, "Failed to destroy AH");
+  for (auto entry : ah_to_free_vec) {
+    exit_assert(ibv_destroy_ah(entry.second) == 0, "Failed to destroy AH");
   }
 
   // Destroy protection domain and device context
@@ -100,9 +100,19 @@ void IBTransport::fill_local_routing_info(routing_info_t *routing_info) const {
 
 bool IBTransport::resolve_remote_routing_info(routing_info_t *routing_info) {
   auto *ib_rinfo = reinterpret_cast<ib_routing_info_t *>(routing_info);
+  // On IB the AH only depends on the LID and this transport's port. Reuse
+  // it across reconnects, including those with a new destination QPN.
+  if (!kIsRoCE) {
+    for (auto entry : ah_to_free_vec) {
+      if (entry.first != ib_rinfo->port_lid) continue;
+      ib_rinfo->ah = entry.second;
+      return true;
+    }
+  }
   ib_rinfo->ah = create_ah(ib_rinfo);
-  ah_to_free_vec.push_back(ib_rinfo->ah);
-  return (ib_rinfo->ah != nullptr);
+  if (!ib_rinfo->ah) return false;
+  ah_to_free_vec.emplace_back(ib_rinfo->port_lid, ib_rinfo->ah);
+  return true;
 }
 
 void IBTransport::ib_resolve_phy_port() {

@@ -231,6 +231,10 @@ class Rpc {
   /// As with disconnect, callbacks must not submit to the retired session.
   int reset_session(int session_num);
 
+  /// The remote client restarted. Pending handlers keep their handles until
+  /// enqueue_response, which drops the response and completes retirement.
+  int reset_server_session(int session_num);
+
   /**
    * @brief Enqueue a request for transmission. This always succeeds. eRPC owns
    * the request and response msgbufs until it invokes the continuation
