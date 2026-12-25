@@ -226,6 +226,11 @@ class Rpc {
     return destroy_session_st(session_num);
   }
 
+  /// Abort one client session from the foreground owner between event loop
+  /// calls. Outstanding continuations run synchronously with empty replies.
+  /// As with disconnect, callbacks must not submit to the retired session.
+  int reset_session(int session_num);
+
   /**
    * @brief Enqueue a request for transmission. This always succeeds. eRPC owns
    * the request and response msgbufs until it invokes the continuation
@@ -474,9 +479,7 @@ class Rpc {
   void handle_disconnect_req_st(const SmPkt &);
   void handle_disconnect_resp_st(const SmPkt &);
 
-  /// Try to reset a client session. If this is not currently possible, the
-  /// session state must be set to reset-in-progress.
-  bool handle_reset_client_st(Session *session);
+  void discard_session_tx_st(Session *session);
 
   /// Try to reset a server session. If this is not currently possible, the
   /// session state must be set to reset-in-progress.

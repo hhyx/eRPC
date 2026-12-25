@@ -18,11 +18,18 @@ void Rpc<TTr>::handle_sm_rx_st() {
     // Here, it's not a reset item, so we have a valid SM packet
     const SmPkt sm_pkt = wi.sm_pkt_;
 
-    // If it's an SM response, remove pending requests for this session
-    if (sm_pkt.is_resp() &&
-        sm_pending_reqs_.count(sm_pkt.client_.session_num_) > 0) {
-      sm_pending_reqs_.erase(
-          sm_pending_reqs_.find(sm_pkt.client_.session_num_));
+    // A delayed response from a previous process must not cancel a new
+    // handshake on the same URI, or an unrelated pending disconnect.
+    if (sm_pkt.is_resp()) {
+      const auto id = sm_pkt.client_.session_num_;
+      if (id >= session_vec_.size()) continue;
+      const Session *s = session_vec_[id];
+      const auto expected = sm_pkt.pkt_type_ == SmPktType::kConnectResp
+                                ? SessionState::kConnectInProgress
+                                : SessionState::kDisconnectInProgress;
+      if (s == nullptr || s->uniq_token_ != sm_pkt.uniq_token_ ||
+          s->state_ != expected) continue;
+      sm_pending_reqs_.erase(id);
     }
 
     switch (wi.sm_pkt_.pkt_type_) {

@@ -49,7 +49,7 @@ void Rpc<TTr>::handle_connect_req_st(const SmPkt &sm_pkt) {
   }
 
   // Check if we are allowed to create another session
-  if (!have_ring_entries()) {
+  if (session_vec_.size() >= kInvalidSessionNum || !have_ring_entries()) {
     ERPC_WARN("%s: Ring buffers exhausted. Sending response.\n", issue_msg);
     sm_pkt_udp_tx_st(sm_construct_resp(sm_pkt, SmErrType::kRingExhausted));
     return;

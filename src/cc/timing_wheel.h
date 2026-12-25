@@ -159,6 +159,24 @@ class TimingWheel {
     insert_into_wslot(dst_wslot, ent);
   }
 
+  // Fault path only. Keep the order and bucket ownership of all other RPCs.
+  template <class Predicate>
+  void remove_if(Predicate discard) {
+    for (size_t i = 0; i < kWheelNumWslots; ++i) {
+      for (auto *b = &wheel_[i]; b != nullptr; b = b->next_) {
+        size_t kept = 0;
+        for (size_t j = 0; j < b->num_entries_; ++j)
+          if (!discard(b->entry_[j])) b->entry_[kept++] = b->entry_[j];
+        b->num_entries_ = kept;
+      }
+    }
+    for (size_t n = ready_queue_.size(); n > 0; --n) {
+      auto entry = ready_queue_.front();
+      ready_queue_.pop();
+      if (!discard(entry)) ready_queue_.push(entry);
+    }
+  }
+
  private:
   void insert_into_wslot(size_t ws_i, const wheel_ent_t &ent) {
     wheel_bkt_t *last_bkt = wheel_[ws_i].last_;

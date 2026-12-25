@@ -18,10 +18,21 @@ void Rpc<TTr>::handle_disconnect_req_st(const SmPkt &sm_pkt) {
   sprintf(issue_msg, "Rpc %u: Received disconnect request from %s. Issue",
           rpc_id_, sm_pkt.client_.name().c_str());
 
+  // The remote process can restart on the same URI with new session numbers.
+  if (sm_pkt.err_type_ == SmErrType::kSrvDisconnected) {
+    auto it = conn_req_token_map_.find(sm_pkt.uniq_token_);
+    if (it != conn_req_token_map_.end()) {
+      Session *peer = session_vec_[it->second];
+      if (peer != nullptr && peer->client_ == sm_pkt.client_)
+        handle_reset_server_st(peer);
+    }
+    return;
+  }
   uint16_t session_num = sm_pkt.server_.session_num_;
-  assert(session_num < session_vec_.size());
+  if (session_num >= session_vec_.size()) return;
+  if (session_vec_[session_num] != nullptr &&
+      session_vec_[session_num]->uniq_token_ != sm_pkt.uniq_token_) return;
 
-  // Handle reordering. We don't need the session token for this.
   Session *session = session_vec_.at(session_num);
   if (session == nullptr) {
     ERPC_INFO("%s: Duplicate request. Re-sending response.\n", issue_msg);
@@ -63,7 +74,15 @@ void Rpc<TTr>::handle_disconnect_resp_st(const SmPkt &sm_pkt) {
   assert(in_dispatch());
   assert(sm_pkt.pkt_type_ == SmPktType::kDisconnectResp &&
          sm_pkt.client_.rpc_id_ == rpc_id_);
-  assert(sm_pkt.err_type_ == SmErrType::kNoError);  // Disconnects don't fail
+  // A restarting peer may no longer have the requested RPC ID.
+  if (sm_pkt.err_type_ != SmErrType::kNoError) {
+    auto *s = session_vec_[sm_pkt.client_.session_num_];
+    free_ring_entries();
+    bury_session_st(s);
+    sm_handler_(sm_pkt.client_.session_num_, SmEventType::kDisconnected,
+                sm_pkt.err_type_, context_);
+    return;
+  }
 
   // Create the basic issue message using only the packet
   char issue_msg[kMaxIssueMsgLen];

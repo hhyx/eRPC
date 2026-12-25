@@ -21,36 +21,6 @@ void Rpc<TTr>::pkt_loss_scan_st() {
       continue;
     }
 
-    // Check if the server has failed. XXX.
-    if (false) {
-      // We cannot destroy this session while it still has packets in the
-      // wheel. We will try again in the next epoch.
-      bool session_pkts_in_wheel = false;
-      for (const SSlot &s : cur->session_->sslot_arr_) {
-        session_pkts_in_wheel |= (s.client_info_.wheel_count_ > 0);
-      }
-
-      if (session_pkts_in_wheel) {
-        pkt_loss_stats_.still_in_wheel_during_retx_++;
-
-        ERPC_REORDER(
-            "Rpc %u, lsn %u: Could not reset because packets still in wheel.\n",
-            rpc_id_, cur->session_->local_session_num_);
-        continue;
-      }
-
-      // If we are here, we will destroy the session
-      ERPC_INFO("Rpc %u, lsn %u: Server disconnected. Destroying session.\n",
-                rpc_id_, cur->session_->local_session_num_);
-      drain_tx_batch_and_dma_queue();
-
-      // In this case, we will delete sslots of this session from the active RPC
-      // list, including the current slot. Re-start the scan to handle this.
-      handle_reset_client_st(cur->session_);
-      cur = active_rpcs_root_sentinel_.client_info_.next_;
-      continue;
-    }
-
     // If the server hasn't failed, check for packet loss
     if (ev_loop_tsc_ - cur->client_info_.progress_tsc_ > rpc_rto_cycles_) {
       pkt_loss_retransmit_st(cur);

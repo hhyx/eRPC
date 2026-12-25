@@ -42,6 +42,7 @@ int Rpc<TTr>::create_session_st(std::string remote_uri, uint8_t rem_rpc_id) {
   }
 
   // Ensure that we have ring buffers for this session
+  if (session_vec_.size() >= kInvalidSessionNum) return -ENOSPC;
   if (!have_ring_entries()) {
     ERPC_WARN("%s: Ring buffers exhausted.\n", issue_msg);
     return -ENOMEM;

@@ -27,14 +27,13 @@ void Rpc<TTr>::enqueue_response(ReqHandle *req_handle, MsgBuffer *resp_msgbuf) {
     // A session reset could be waiting for this enqueue_response()
     assert(session->state_ == SessionState::kResetInProgress);
 
-    ERPC_WARN("Rpc %u, lsn %u: enqueue_response() while reset in progress.\n",
-              rpc_id_, session->local_session_num_);
-
     // Mark enqueue_response() as completed
     assert(sslot->server_info_.req_type_ != kInvalidReqType);
     sslot->server_info_.req_type_ = kInvalidReqType;
 
-    return;  // During session reset, don't add packets to TX burst
+    if (resp_msgbuf == &sslot->dyn_resp_msgbuf_) free_msg_buffer(*resp_msgbuf);
+    handle_reset_server_st(session);  // Last outstanding handler may retire it.
+    return;
   }
 
   // Fill in packet 0's header
